@@ -1,0 +1,53 @@
+import json,sys
+from pathlib import Path
+from playwright.sync_api import sync_playwright
+BASE='http://127.0.0.1:57172'
+KEY='cloud-acceptance-board::tasks::v1'
+checks=[]
+def check(name, condition):
+    if not condition: raise AssertionError(name)
+    checks.append(name)
+with sync_playwright() as p:
+    browser=p.chromium.launch(channel='msedge',headless=True)
+    ctx=browser.new_context(viewport={'width':1440,'height':1050})
+    page=ctx.new_page(); errors=[]; page.on('pageerror',lambda err: errors.append(str(err)))
+    page.goto(BASE);page.wait_for_selector('.task')
+    check('default tasks and total points',page.locator('.task').count()==5 and page.locator('#statTotalPoints').inner_text()=='120')
+    check('earned points and rate',page.locator('#statEarnedPoints').inner_text()=='50' and page.locator('#statRate').inner_text()=='40')
+    page.locator('[data-filter="pending"]').click()
+    check('pending filter',page.locator('.task').count()==3)
+    page.locator('[data-filter="done"]').click()
+    check('done filter',page.locator('.task').count()==2)
+    page.locator('[data-filter="all"]').click()
+    page.locator('#taskForm button[type="submit"]').click()
+    check('empty title rejected',page.locator('#formError').is_visible())
+    title='<img src=x onerror=alert(1)>'
+    page.locator('#taskTitle').fill(title);page.locator('#taskPoints').fill('101');page.locator('#taskForm button[type="submit"]').click()
+    check('points range validated',page.locator('.task').count()==5 and page.locator('#formError').is_visible())
+    page.locator('#taskPoints').fill('25');page.locator('#taskForm button[type="submit"]').click()
+    check('add task changes totals',page.locator('.task').count()==6 and page.locator('#statTotalPoints').inner_text()=='145')
+    row=page.locator('.task').filter(has=page.get_by_text(title,exact=True))
+    check('user HTML escaped',row.locator('img').count()==0 and row.locator('.task-title').inner_text()==title)
+    row.locator('input[type="checkbox"]').check()
+    check('toggle recalculates score',page.locator('#statEarnedPoints').inner_text()=='75' and page.locator('#statRate').inner_text()=='50')
+    page.reload();page.wait_for_selector('.task')
+    check('local data survives reload',page.locator('.task').count()==6 and page.locator('#statEarnedPoints').inner_text()=='75')
+    page.once('dialog',lambda d:d.dismiss());page.get_by_role('button',name='删除任务：'+title,exact=True).click()
+    check('cancel deletion preserves task',page.locator('.task').count()==6)
+    page.once('dialog',lambda d:d.accept());page.get_by_role('button',name='删除任务：'+title,exact=True).click()
+    check('confirmed deletion updates totals',page.locator('.task').count()==5 and page.locator('#statTotalPoints').inner_text()=='120')
+    page.once('dialog',lambda d:d.accept());page.locator('#clearDoneBtn').click()
+    check('clear done keeps pending',page.locator('.task').count()==3 and page.locator('#statEarnedPoints').inner_text()=='0')
+    page.once('dialog',lambda d:d.accept());page.locator('#resetBtn').click()
+    check('reset restores demo',page.locator('.task').count()==5 and page.locator('#statRate').inner_text()=='40')
+    page.screenshot(path=str(Path(sys.argv[1])/'board-desktop.png'),full_page=True)
+    page.set_viewport_size({'width':390,'height':844})
+    check('mobile no horizontal overflow',page.evaluate('document.documentElement.scrollWidth<=innerWidth'))
+    page.screenshot(path=str(Path(sys.argv[1])/'board-mobile.png'),full_page=True)
+    check('no JavaScript errors',not errors)
+    bad=browser.new_context();badpage=bad.new_page();badpage.add_init_script("localStorage.setItem('"+KEY+"','{bad')");badpage.goto(BASE)
+    check('corrupted storage falls back to demo',badpage.locator('.task').count()==5)
+    blocked=browser.new_context();blocked.add_init_script("Storage.prototype.setItem=function(){throw new Error('Storage blocked')}");bp=blocked.new_page();bp.goto(BASE)
+    check('unavailable storage shows warning',bp.locator('#storageWarning').is_visible() and bp.locator('.task').count()==5)
+    browser.close()
+print(json.dumps({'passed':len(checks),'checks':checks},ensure_ascii=False))

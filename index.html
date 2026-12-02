@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="纯静态的云上任务验收看板，支持任务筛选、积分统计与本地持久化。" />
+  <title>云上任务验收看板</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="sky" aria-hidden="true">
+    <span class="cloud cloud-1"></span>
+    <span class="cloud cloud-2"></span>
+    <span class="cloud cloud-3"></span>
+  </div>
+
+  <header class="board-header">
+    <div class="brand">
+      <span class="brand-logo" aria-hidden="true">☁</span>
+      <div class="brand-text">
+        <h1>云上任务验收看板</h1>
+        <p class="subtitle">跟进云上任务进度，累计验收积分</p>
+      </div>
+    </div>
+    <div class="header-side">
+      <p class="today" id="todayLabel">今天</p>
+      <button type="button" class="ghost-btn" id="resetBtn">恢复示例数据</button>
+    </div>
+  </header>
+
+  <main class="board">
+    <p class="storage-warning" id="storageWarning" role="alert" hidden>
+      当前浏览器不支持或禁用了本地存储，刷新页面后数据可能丢失。
+    </p>
+
+    <section class="stats" aria-label="积分统计">
+      <article class="stat-card accent-blue">
+        <p class="stat-label">累计积分</p>
+        <p class="stat-value"><span id="statTotalPoints">0</span><span class="unit">分</span></p>
+        <p class="stat-hint">全部任务可获积分</p>
+      </article>
+      <article class="stat-card accent-green">
+        <p class="stat-label">已获得</p>
+        <p class="stat-value"><span id="statEarnedPoints">0</span><span class="unit">分</span></p>
+        <p class="stat-hint">已验收任务积分</p>
+      </article>
+      <article class="stat-card accent-orange">
+        <p class="stat-label">待验收</p>
+        <p class="stat-value"><span id="statPendingCount">0</span><span class="unit">项</span></p>
+        <p class="stat-hint">仍需处理的任务</p>
+      </article>
+      <article class="stat-card accent-purple">
+        <p class="stat-label">验收完成率</p>
+        <p class="stat-value"><span id="statRate">0</span><span class="unit">%</span></p>
+        <div class="progress" id="progressBar" role="progressbar" aria-label="验收完成率" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+          <span class="progress-fill" id="progressFill"></span>
+        </div>
+      </article>
+    </section>
+
+    <div class="board-grid">
+      <section class="panel tasks-panel" aria-labelledby="tasksTitle">
+        <div class="panel-head">
+          <h2 id="tasksTitle">任务列表</h2>
+          <div class="filters" id="filters" role="group" aria-label="完成状态筛选">
+            <button type="button" class="filter-btn is-active" data-filter="all" aria-pressed="true">
+              全部 <span class="count" data-count="all">0</span>
+            </button>
+            <button type="button" class="filter-btn" data-filter="pending" aria-pressed="false">
+              待验收 <span class="count" data-count="pending">0</span>
+            </button>
+            <button type="button" class="filter-btn" data-filter="done" aria-pressed="false">
+              已验收 <span class="count" data-count="done">0</span>
+            </button>
+          </div>
+        </div>
+
+        <ul class="task-list" id="taskList"></ul>
+
+        <div class="empty-state" id="emptyState" hidden>
+          <p class="empty-icon" aria-hidden="true">🌥️</p>
+          <p class="empty-text" id="emptyText">当前筛选下暂无任务</p>
+        </div>
+
+        <div class="panel-foot">
+          <p class="hint">勾选左侧圆圈即可完成验收，数据会保存在本机浏览器中。</p>
+          <button type="button" class="ghost-btn danger" id="clearDoneBtn">清空已验收</button>
+        </div>
+      </section>
+
+      <aside class="panel form-panel" aria-labelledby="formTitle">
+        <h2 id="formTitle">新增任务</h2>
+        <form id="taskForm" novalidate>
+          <label class="field">
+            <span class="field-label">任务名称</span>
+            <input id="taskTitle" name="title" type="text" maxlength="40" autocomplete="off" placeholder="例如：配置云监控告警" required />
+          </label>
+          <div class="field-row">
+            <label class="field">
+              <span class="field-label">任务分类</span>
+              <select id="taskCategory" name="category">
+                <option value="计算">计算</option>
+                <option value="存储">存储</option>
+                <option value="网络">网络</option>
+                <option value="安全">安全</option>
+                <option value="运维">运维</option>
+                <option value="其他">其他</option>
+              </select>
+            </label>
+            <label class="field">
+              <span class="field-label">积分</span>
+              <input id="taskPoints" name="points" type="number" min="1" max="100" step="1" value="20" />
+            </label>
+          </div>
+          <p class="form-error" id="formError" role="alert" hidden></p>
+          <button type="submit" class="primary-btn">添加到看板</button>
+        </form>
+
+        <div class="tips">
+          <h3>使用小贴士</h3>
+          <ul>
+            <li>任务按状态实时汇总积分。</li>
+            <li>刷新页面后数据仍会保留。</li>
+            <li>可随时恢复演示数据重新体验。</li>
+          </ul>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <footer class="board-footer">
+    <p>云上任务验收看板 · AI 辅助创作 · 本地模拟分值，非官方积分</p>
+  </footer>
+
+  <script src="app.js" defer></script>
+</body>
+</html>
